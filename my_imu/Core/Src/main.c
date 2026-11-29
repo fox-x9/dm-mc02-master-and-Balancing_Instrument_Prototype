@@ -71,6 +71,15 @@
 #define LED_HEARTBEAT_MS     500U
 #define LED_BRIGHTNESS       16U
 #define LCD_REFRESH_MS       100U
+
+/*
+ * 当前整机安装方向相对 BMI088 原始坐标系上下倒置。
+ * USB-C 输出需要恢复为设备安装方向，因此 Z 轴符号取反。
+ * LCD 使用振动 RMS，轴符号不会影响强度显示。
+ */
+#define ACCEL_X_OUTPUT_SIGN  (1.0f)
+#define ACCEL_Y_OUTPUT_SIGN  (1.0f)
+#define ACCEL_Z_OUTPUT_SIGN  (-1.0f)
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
@@ -230,10 +239,17 @@ int main(void)
             __DMB();
             imu_ring_tail = (tail + 1U) & IMU_RING_MASK;
 
-            /* BMI088 6G 量程灵敏度换算，单位 m/s^2。 */
-            accel_mps2[0] = accel_raw[0] * BMI088_ACCEL_6G_SEN;
-            accel_mps2[1] = accel_raw[1] * BMI088_ACCEL_6G_SEN;
-            accel_mps2[2] = accel_raw[2] * BMI088_ACCEL_6G_SEN;
+            /*
+             * BMI088 6G 量程灵敏度换算，单位 m/s^2。
+             * 同时应用整机安装方向修正，后续 LCD 和 USB 共用该坐标系。
+             * 翻转符号不改变 RMS 幅值，只修正对外输出的方向。
+             */
+            accel_mps2[0] = accel_raw[0] * BMI088_ACCEL_6G_SEN *
+                            ACCEL_X_OUTPUT_SIGN;
+            accel_mps2[1] = accel_raw[1] * BMI088_ACCEL_6G_SEN *
+                            ACCEL_Y_OUTPUT_SIGN;
+            accel_mps2[2] = accel_raw[2] * BMI088_ACCEL_6G_SEN *
+                            ACCEL_Z_OUTPUT_SIGN;
 
             /* 振动统计在 160 个样本后锁存一次结果，不依赖 LCD 刷新时刻。 */
             AccelDisplay_ProcessSample(accel_mps2);
